@@ -1,0 +1,34 @@
+# G-A 零敏感执行层最小用例（百码）
+# 边界（总指挥 2026-12-15 定）：公开库只跑公开行情搬运与巡检；
+#   持仓台账、任何应用密钥、成果物原稿一律不进公开库。
+# 因此本 workflow：无 secrets、无飞书调用、无台账读写，只做公开端点探测 + 行情快照。
+name: public-probe
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # 每 15 分钟（总经理 19:19 定：异常 15 分钟内知道即可，不逐笔）
+  workflow_dispatch:
+  push:                      # 首次入库即跑一次，作为验收证据
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Public endpoints + quotes snapshot
+        run: node ops/public_probe.mjs > probe.json
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-result
+          path: probe.json
+          retention-days: 30
